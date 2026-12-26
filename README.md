@@ -158,6 +158,10 @@ Delay reasons (`KITCHEN_DELAY`, `NO_RIDER_AVAILABLE`, `OFFERS_TIMED_OUT`, `RIDER
 
 See [`.env.example`](.env.example). `EVAL_MODE=true` enables `POST /api/eval/actors` and lets clients price items that are not on a menu. It lets anyone create test users, so turn it off outside grading.
 
+## Deploy (Railway)
+
+One project with Postgres, Redis and two services built from this repo, `web` and `worker`. Both get the variables from `.env.example`, with `DATABASE_URL=${{Postgres.DATABASE_URL}}` and `REDIS_URL=${{Redis.REDIS_URL}}`. Set `PROCESS_TYPE=worker` on the worker and give only `web` a public domain. `web` runs the migrations at startup and the worker waits for them.
+
 ## Trade-offs
 
 - **The queue is Postgres, not Kafka or Redis Streams.** 50,000 orders a day is under one a second on average, and sharing a transaction with the order removes a whole class of lost-job bugs. A far larger system would publish from an outbox instead.
