@@ -24,6 +24,7 @@ logging.getLogger("httpx").setLevel(logging.WARNING)
 async def lifespan(_: FastAPI):
     await db.connect()
     await auth.ensure_admin()
+    await auth.ensure_demo_accounts()
     await hub.start()
     yield
     await hub.stop()

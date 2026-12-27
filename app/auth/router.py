@@ -114,3 +114,32 @@ async def ensure_admin() -> None:
         settings.admin_email.strip().lower(),
         await hash_password(settings.admin_password),
     )
+
+
+# Published in the README so reviewers can log in. Created only in eval mode.
+DEMO_PASSWORD = "tomato-demo-2026"
+DEMO_NEAR = (12.9716, 77.5946)
+DEMO_MENU = [("Paneer Biryani", 249), ("Masala Dosa", 120), ("Butter Naan", 45), ("Mango Lassi", 90)]
+
+
+async def ensure_demo_accounts() -> None:
+    if not get_settings().eval_mode:
+        return
+    lat, lng = DEMO_NEAR
+    password_hash = await hash_password(DEMO_PASSWORD)
+    async with pool().acquire() as conn, conn.transaction():
+        for role in ("customer", "restaurant", "rider", "admin"):
+            # Fixed ids: two web processes starting together must not create two of each.
+            created = await conn.fetchval(
+                """INSERT INTO users (id, role, name, email, password_hash, home_lat, home_lng)
+                   VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING RETURNING true""",
+                f"{PREFIX[role]}_demo", role, f"Demo {role}", f"{role}@demo.tomato.example", password_hash, lat, lng,
+            )  # fmt: skip
+            if created and role == "restaurant":
+                await conn.execute("INSERT INTO restaurants (id, lat, lng) VALUES ('res_demo', $1, $2)", lat, lng)
+                await conn.executemany(
+                    "INSERT INTO menu_items (id, restaurant_id, name, price) VALUES ($1, 'res_demo', $2, $3)",
+                    [(f"itm_demo_{n}", name, price) for n, (name, price) in enumerate(DEMO_MENU, 1)],
+                )
+            elif created and role == "rider":
+                await conn.execute("INSERT INTO riders (id) VALUES ('rid_demo')")

@@ -188,3 +188,18 @@ async def test_rate_limit(world):
     assert limited and replies[0].status_code == 200
     is_error(limited[0], 429, "RATE_LIMITED")
     assert int(limited[0].headers["Retry-After"]) >= 1
+
+
+async def test_demo_logins_from_the_readme(world):
+    who = {}
+    for role in ("customer", "restaurant", "rider", "admin"):
+        r = await world.call("POST", "/api/auth/login", json={
+            "email": f"{role}@demo.tomato.example", "password": "tomato-demo-2026"})  # fmt: skip
+        assert r.status_code == 200 and r.json()["role"] == role
+        who[role] = r.json()
+    body = {"restaurant_id": who["restaurant"]["id"], "items": [{"name": "Masala Dosa", "quantity": 2}]}
+    r = await world.call(
+        "POST", "/api/orders", who["customer"], json=body, headers={"Idempotency-Key": uuid.uuid4().hex}
+    )
+    assert r.status_code == 201 and r.json()["total"] == 240
+    assert (await world.call("GET", "/api/ops/delays", who["admin"])).status_code == 200
