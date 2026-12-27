@@ -16,6 +16,13 @@ MEANING = {
 }
 
 
+def _meaning(status: str, rider_assigned: bool) -> str:
+    if status == "READY":
+        who = "a rider is assigned and coming to collect it" if rider_assigned else "we are still finding a rider"
+        return f"cooked and ready; {who}"
+    return MEANING[status]
+
+
 class NoAccess(Exception):
     pass
 
@@ -69,7 +76,7 @@ class Facts:
         return {
             "order_id": order_id,
             "status": found.status,
-            "status_meaning": MEANING[found.status],
+            "status_meaning": _meaning(found.status, rider is not None),
             "payment_status": found.row["payment_status"],
             "restaurant": found.row["restaurant_name"],
             "rider_assigned": rider is not None,

@@ -8,7 +8,7 @@ import pytest
 from app import cache
 from app.config import get_settings
 from app.db import pool
-from app.support import assistant
+from app.support import assistant, grounding
 
 
 @pytest.fixture
@@ -150,3 +150,19 @@ async def test_delay_reasons(world, admin):
     await world.accept(rider, await world.wait_offer(rider, order_id=waiting["id"]))
     await cache.redis().delete(f"rider:{rider['id']}")
     assert await reason(waiting) == "RIDER_OFFLINE"
+
+
+@pytest.mark.parametrize("status, text, fine", [
+    ("READY", "Your order is currently being prepared.", False),
+    ("READY", "Your food is ready and a rider is coming to collect it.", True),
+    ("ACCEPTED", "The restaurant is preparing your food.", True),
+    ("ACCEPTED", "Your food is ready.", False),
+    ("ACCEPTED", "A rider will come once it is ready.", True),
+    ("PLACED", "The restaurant is still cooking.", False),
+    ("PICKED_UP", "Your rider is on the way to you.", True),
+    ("READY", "Your order is on its way to you.", False),
+    ("PICKED_UP", "It has not been delivered yet.", True),
+])  # fmt: skip
+def test_wording_must_match_the_stage(status, text, fine):
+    data = {"status": status, "eta_minutes": 14}
+    assert (grounding.problem(text, status, 14, data, [data]) is None) is fine

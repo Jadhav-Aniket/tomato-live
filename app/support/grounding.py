@@ -17,6 +17,13 @@ _CLAIMS = [
         {"PICKED_UP", "DELIVERED"},
     ),
     (re.compile(r"\b(?:out for delivery|on (?:its|the|their|his|her) way to you)\b", re.I), {"PICKED_UP"}),
+    (
+        re.compile(
+            r"\bbeing (?:prepared|cooked|made)\b|\b(?:is|are|still|currently|now) (?:preparing|cooking)\b", re.I
+        ),
+        {"ACCEPTED"},
+    ),
+    (re.compile(r"\b(?:is|currently|now|already) (?:ready|cooked)\b", re.I), {"READY"}),
 ]
 _NEGATED = re.compile(r"\b(?:not|n't|n’t|yet to|once|when|until|after|before|if)\b[^.!?]*$", re.I)
 

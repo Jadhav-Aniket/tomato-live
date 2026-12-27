@@ -152,7 +152,7 @@ Nearest first, searching 3, then 5, then 8 km. An offer that times out or is dec
 
 ## AI support
 
-`POST /api/support/ask` lets a language model call four read-only tools over real orders. The default is `openai/gpt-oss-120b` on Groq's free tier; any OpenAI-compatible provider works through `LLM_BASE_URL`. Access comes from the caller's token, so the model cannot read anyone else's order. Before an answer goes out, code compares its status, ETA, minutes and wording with the database. If anything does not match, or the provider is slow, down or out of free quota, the customer gets an answer written from the same data instead. `answered_by` says which one it was, and `status` always comes from the database.
+`POST /api/support/ask` lets a language model call four read-only tools over real orders. The live deployment uses `gemini-3.5-flash-lite` on Google's free tier; any OpenAI-compatible provider works through `LLM_BASE_URL`. Access comes from the caller's token, so the model cannot read anyone else's order. Before an answer goes out, code compares its status, ETA, minutes and wording with the database. If anything does not match, or the provider is slow, down or out of free quota, the customer gets an answer written from the same data instead. `answered_by` says which one it was, and `status` always comes from the database.
 
 Delay reasons (`KITCHEN_DELAY`, `NO_RIDER_AVAILABLE`, `OFFERS_TIMED_OUT`, `RIDER_OFFLINE`, …) come from fixed rules over recorded events, with evidence, at `GET /api/ops/delays`.
 
