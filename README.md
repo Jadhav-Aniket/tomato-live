@@ -144,3 +144,18 @@ See [`.env.example`](.env.example). `EVAL_MODE=true` enables `POST /api/eval/act
 ## Deploy (Railway)
 
 One project with three services: Postgres, Redis and this repo. The container runs the API and the worker together (`start.sh all`), which fits Railway's free allowances and needs no card. Set the variables from `.env.example`, with `DATABASE_URL=${{Postgres.DATABASE_URL}}` and `REDIS_URL=${{Redis.REDIS_URL}}`. Migrations run at startup.
+
+## AI usage log
+
+I used Claude Code as a development assistant throughout this project, for design, implementation, tests and documentation. The requirements, technology choices and trade-offs below were my decisions.
+
+| Area | My decisions | AI assistance |
+|---|---|---|
+| Planning | Python and FastAPI, full scope including all bonuses; reviewed and approved the design before coding | Compared options, drafted the architecture and data model |
+| Core backend | Approved the order rules, payment flow and dispatch approach | Implementation of the API, dispatch worker and tracking |
+| AI support | A free model provider instead of a paid one; set up Gemini | Provider integration, checks of answers against order data |
+| Testing | Race tests and simulator in scope from the start | Test and simulator code, analysis of results |
+| Deployment | Free hosting on Railway; reviewer logins for every role, including admin | Container setup, live load testing |
+| Documentation | What to publish | Drafting |
+
+Testing also led to changes in the design: riders who miss a ping are asked last, and support answers that describe the wrong order stage are rejected.
