@@ -2,7 +2,9 @@
 
 Order dispatch and live tracking for food delivery. When food is ready, the nearest free rider is offered the order within milliseconds. No order goes to two riders, no rider carries more than they can, and the customer watches the rider move with a live ETA.
 
-Python 3.13, FastAPI, Postgres, Redis. API docs are at [`/docs`](http://localhost:8000/docs).
+Python 3.13, FastAPI, Postgres, Redis.
+
+**Live:** https://tomato-production-7fae76f7.up.railway.app ([API docs](https://tomato-production-7fae76f7.up.railway.app/docs))
 
 ## Run it
 

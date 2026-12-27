@@ -39,20 +39,22 @@ class Simulation:
         self.trips: set[asyncio.Task] = set()
         self.stream_events: list[int] = []
         self.slow: Counter = Counter()
+        self.drops: Counter = Counter()
         self.began = time.monotonic()
 
     async def call(self, label, method, path, actor=None, **kw) -> httpx.Response:
         headers = kw.pop("headers", {})
         if actor:
             headers["Authorization"] = f"Bearer {actor['token']}"
-        for attempt in range(3):
+        for attempt in range(20):  # like a phone in a tunnel: keep trying, every request here is safe to repeat
             started = time.monotonic()
             try:
                 r = await self.http.request(method, path, headers=headers, **kw)
                 break
             except httpx.TransportError as exc:
                 self.answers[f"{label} {type(exc).__name__}"] += 1
-                if attempt == 2:
+                self.drops[int(time.monotonic() - self.began)] += 1
+                if attempt == 19:
                     raise
                 await asyncio.sleep(0.5)
         took = time.monotonic() - started
@@ -123,15 +125,23 @@ class Simulation:
         """One customer following the order over SSE."""
         events = 0
         last = None
-        async with self.http.stream("GET", f"/api/orders/{order_id}/track", timeout=None,
-                                    headers={"Authorization": f"Bearer {customer['token']}"}) as r:  # fmt: skip
-            async for line in r.aiter_lines():
-                if line.startswith("data: "):
-                    events += 1
-                    last = json.loads(line[6:])["status"]
+        while last not in ("DELIVERED", "CANCELLED"):
+            try:
+                async with self.http.stream(
+                    "GET", f"/api/orders/{order_id}/track", timeout=None,
+                    headers={"Authorization": f"Bearer {customer['token']}"},
+                ) as r:  # fmt: skip
+                    if r.status_code != 200:
+                        self.problems.append(f"tracking of {order_id} returned {r.status_code}")
+                        return
+                    async for line in r.aiter_lines():
+                        if line.startswith("data: "):
+                            events += 1
+                            last = json.loads(line[6:])["status"]
+            except httpx.TransportError:
+                self.drops[int(time.monotonic() - self.began)] += 1
+            await asyncio.sleep(0.5)  # a browser's EventSource reconnects by itself too
         self.stream_events.append(events)
-        if last != "DELIVERED":
-            self.problems.append(f"tracking of {order_id} ended at {last}")
 
     async def ride(self, rider: dict) -> None:
         angle, metres = random.random() * 2 * math.pi, 2000 * math.sqrt(random.random())
@@ -215,6 +225,8 @@ class Simulation:
                 f"    {label:<20} {len(values):>8} {percentile(values, 50) * 1000:>6.0f} {percentile(values, 95) * 1000:>6.0f}"
             )
         print("  answers              " + ", ".join(f"{k}: {v}" for k, v in sorted(self.answers.items())))
+        if self.drops:
+            print("  dropped connections  " + ", ".join(f"at {s} s: {n}" for s, n in sorted(self.drops.items())))
         if self.slow:
             print("  requests over 1 s    " + ", ".join(f"at {s} s: {n}" for s, n in sorted(self.slow.items())))
         for problem in self.problems[:20]:
