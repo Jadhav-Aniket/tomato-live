@@ -37,9 +37,11 @@ class Settings(BaseSettings):
     surge_threshold: float = 1.0
 
     # AI support
-    anthropic_api_key: str | None = None
-    support_model: str = "claude-opus-5-6"
-    support_timeout_seconds: float = 25
+    # Any OpenAI-compatible provider. Without a key, answers come from the template.
+    llm_api_key: str | None = None
+    llm_base_url: str = "https://api.groq.com/openai/v1"
+    llm_model: str = "openai/gpt-oss-120b"
+    support_timeout_seconds: float = 15
 
     @field_validator("database_url")
     @classmethod

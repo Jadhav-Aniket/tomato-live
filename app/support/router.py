@@ -39,7 +39,7 @@ class Answer(BaseModel):
     delay_reason: str | None
     is_late: bool | None
     sources: list[dict] = Field(description="Tool calls the answer is based on")
-    answered_by: str = Field(description="claude, or rules when the model was unavailable or could not be verified")
+    answered_by: str = Field(description="ai, or rules when the model was unavailable or could not be verified")
 
 
 @router.post("/ask", dependencies=[per_user("support", 20, 30)])
@@ -65,17 +65,17 @@ async def ask(body: AskBody, user: CurrentUser) -> Answer:
         raise not_found(order_id) from None
 
     text, answered_by = None, "rules"
-    if get_settings().anthropic_api_key:
+    if get_settings().llm_api_key:
         try:
             reply, seen = await assistant.ask(facts, body.question, order_id)
-            about = reply["order_id"] or order_id
+            about = reply.order_id
             # Compare with a fresh read: the order may have moved while the model was writing.
             why = grounding.problem(
-                reply["answer"], reply["status"], reply["eta_minutes"], await Facts(user).get_order_status(about), seen
+                reply.answer, reply.status, reply.eta_minutes, await Facts(user).get_order_status(about), seen
             )
             if why:
                 raise assistant.Unusable(f"not grounded: {why}")
-            text, order_id, answered_by = reply["answer"], about, "claude"
+            text, order_id, answered_by = reply.answer, about, "ai"
         except (assistant.Unusable, NoAccess) as exc:
             log.warning("support fell back to rules: %s", exc)
 

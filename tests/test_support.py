@@ -1,7 +1,6 @@
 """Support answers with a scripted model, including one that lies."""
 
 import json
-from types import SimpleNamespace as NS
 
 import httpx
 import pytest
@@ -17,7 +16,7 @@ async def local(monkeypatch):
     """The app in this process, so that the model can be replaced."""
     from app.main import app
 
-    monkeypatch.setattr(get_settings(), "anthropic_api_key", "test")
+    monkeypatch.setattr(get_settings(), "llm_api_key", "test")
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://test") as client:
         yield client
 
@@ -25,18 +24,30 @@ async def local(monkeypatch):
 def model(
     monkeypatch, *, answer="", status=None, eta=None, tools=("get_order_status", "get_delay_analysis"), order_id=None
 ):
-    async def create(messages, **_):
-        asked = messages[0]["content"].split()[3]
-        if tools and len(messages) == 1:
-            calls = [
-                NS(type="tool_use", id=str(i), name=t, input={"order_id": order_id or asked})
-                for i, t in enumerate(tools)
-            ]
-            return NS(stop_reason="tool_use", content=calls)
-        body = {"answer": answer, "order_id": asked, "status": status, "eta_minutes": eta}
-        return NS(stop_reason="end_turn", content=[NS(type="text", text=json.dumps(body))])
+    """A provider that speaks the real wire format but says whatever the test wants."""
+    requests = []
 
-    monkeypatch.setattr(assistant, "client", lambda: NS(messages=NS(create=create)))
+    def respond(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        requests.append(body)
+        asked = body["messages"][1]["content"].split()[3]
+        if tools and len(requests) == 1:
+            calls = [(t, {"order_id": order_id or asked}) for t in tools]
+        else:
+            calls = [("reply", {"answer": answer, "order_id": asked, "status": status, "eta_minutes": eta})]
+        made = [
+            {"id": f"c{i}", "type": "function", "function": {"name": n, "arguments": json.dumps(a)}}
+            for i, (n, a) in enumerate(calls)
+        ]
+        return httpx.Response(200, json={"choices": [{"message": {"role": "assistant", "tool_calls": made}}]})
+
+    provider(monkeypatch, respond)
+    return requests
+
+
+def provider(monkeypatch, respond):
+    fake = httpx.AsyncClient(transport=httpx.MockTransport(respond), base_url="http://llm/")
+    monkeypatch.setattr(assistant, "client", lambda: fake)
 
 
 async def ask(client, world, order, question="Where is my order?"):
@@ -56,10 +67,29 @@ async def accepted(world):
 async def test_grounded_answer_is_kept(world, local, monkeypatch):
     order = await accepted(world)
     eta = round((await world.get(order))["eta_seconds"] / 60)
-    model(monkeypatch, answer=f"The restaurant is cooking. About {eta} minutes to go.", status="ACCEPTED", eta=eta)
+    requests = model(
+        monkeypatch, answer=f"The restaurant is cooking. About {eta} minutes to go.", status="ACCEPTED", eta=eta
+    )
     body = await ask(local, world, order)
-    assert body["answered_by"] == "claude" and body["status"] == "ACCEPTED"
+    assert body["answered_by"] == "ai" and body["status"] == "ACCEPTED"
     assert [s["tool"] for s in body["sources"]] == ["get_order_status", "get_delay_analysis"]
+    # The second request carries both tool results, matched to their calls.
+    assert [m.get("tool_call_id") for m in requests[1]["messages"][-2:]] == ["c0", "c1"]
+
+
+@pytest.mark.parametrize("reply", [
+    httpx.Response(429, json={"error": "slow down"}),
+    httpx.Response(200, json={"choices": [{"message": {"content": "It is delivered."}}]}),
+    httpx.Response(200, json={"choices": []}),
+    httpx.Response(200, text="oops"),
+    httpx.Response(200, json={"choices": [{"message": {"tool_calls": [
+        {"id": "1", "function": {"name": "get_order_status", "arguments": "{broken"}}]}}]}),
+])  # fmt: skip
+async def test_broken_or_rate_limited_provider_still_gets_an_answer(world, local, monkeypatch, reply):
+    order = await accepted(world)
+    provider(monkeypatch, lambda _: reply)
+    body = await ask(local, world, order)
+    assert body["answered_by"] == "rules" and "preparing" in body["answer"]
 
 
 @pytest.mark.parametrize("lie", [

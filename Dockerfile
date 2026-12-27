@@ -7,4 +7,4 @@ RUN uv sync --frozen --no-dev
 COPY . .
 RUN useradd -m tomato
 USER tomato
-CMD ["./start.sh", "web"]
+CMD ["./start.sh", "all"]

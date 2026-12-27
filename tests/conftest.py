@@ -21,7 +21,7 @@ OFFLINE_AFTER = 8.0
 
 os.environ.update(
     DATABASE_URL=f"{PG}/{DB}", REDIS_URL=f"{REDIS}/{SLOT + 1}", JWT_SECRET="test-secret-" + "x" * 40,
-    PAYMENT_WEBHOOK_SECRET="whsec_aiopen_r2_test", EVAL_MODE="true", PORT=str(PORT), ANTHROPIC_API_KEY="",
+    PAYMENT_WEBHOOK_SECRET="whsec_aiopen_r2_test", EVAL_MODE="true", PORT=str(PORT), LLM_API_KEY="",
     ADMIN_EMAIL="admin@example.com", ADMIN_PASSWORD="admin-password-1",
     OFFER_TTL_SECONDS=str(OFFER_TTL), RIDER_OFFLINE_SECONDS=str(OFFLINE_AFTER), RIDER_STALE_SECONDS="3", DB_POOL_SIZE="8",
 )  # fmt: skip

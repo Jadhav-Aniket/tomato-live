@@ -34,7 +34,7 @@ flowchart LR
   RD -->|pub/sub| API
 ```
 
-One image, two processes: `start.sh web` (HTTP and SSE) and `start.sh worker` (dispatch and offline sweep). Both can be scaled out. Postgres is the source of truth. Redis holds only what rider pings rebuild within seconds.
+One image, two processes: `start.sh web` (HTTP and SSE) and `start.sh worker` (dispatch and offline sweep). They can be scaled out separately, or share one container with `start.sh all`, which is how the free deployment runs. Postgres is the source of truth. Redis holds only what rider pings rebuild within seconds.
 
 | Path | Contents |
 |---|---|
@@ -150,7 +150,7 @@ Nearest first, searching 3, then 5, then 8 km. An offer that times out or is dec
 
 ## AI support
 
-`POST /api/support/ask` lets Claude call four read-only tools over real orders. Access comes from the caller's token, so the model cannot read anyone else's order. Before an answer goes out, code compares its status, ETA, minutes and wording with the database. If anything does not match, or the API is slow or down, the customer gets an answer written from the same data instead. `answered_by` says which one it was, and `status` always comes from the database.
+`POST /api/support/ask` lets a language model call four read-only tools over real orders. The default is `openai/gpt-oss-120b` on Groq's free tier; any OpenAI-compatible provider works through `LLM_BASE_URL`. Access comes from the caller's token, so the model cannot read anyone else's order. Before an answer goes out, code compares its status, ETA, minutes and wording with the database. If anything does not match, or the provider is slow, down or out of free quota, the customer gets an answer written from the same data instead. `answered_by` says which one it was, and `status` always comes from the database.
 
 Delay reasons (`KITCHEN_DELAY`, `NO_RIDER_AVAILABLE`, `OFFERS_TIMED_OUT`, `RIDER_OFFLINE`, …) come from fixed rules over recorded events, with evidence, at `GET /api/ops/delays`.
 
@@ -160,7 +160,7 @@ See [`.env.example`](.env.example). `EVAL_MODE=true` enables `POST /api/eval/act
 
 ## Deploy (Railway)
 
-One project with Postgres, Redis and two services built from this repo, `web` and `worker`. Both get the variables from `.env.example`, with `DATABASE_URL=${{Postgres.DATABASE_URL}}` and `REDIS_URL=${{Redis.REDIS_URL}}`. Set `PROCESS_TYPE=worker` on the worker and give only `web` a public domain. `web` runs the migrations at startup and the worker waits for them.
+One project with three services: Postgres, Redis and this repo. The container runs the API and the worker together (`start.sh all`), which fits Railway's free allowances and needs no card. Set the variables from `.env.example`, with `DATABASE_URL=${{Postgres.DATABASE_URL}}` and `REDIS_URL=${{Redis.REDIS_URL}}`. Migrations run at startup.
 
 ## Trade-offs
 
