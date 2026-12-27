@@ -48,7 +48,7 @@ uv run pytest -n 5 --dist loadfile
 | G2 | City simulator | Done | `scripts/simulate.py` |
 | Bonus | Batching, surge-aware assignment, rate limiting | Done | `app/dispatch`, `app/ratelimit.py` |
 
-Load test on the live deployment: 100 riders and 300 orders in 2 minutes, all delivered, 0 double assignments, 95% of offers seen within 1.5 s.
+Load test on the live deployment: 100 riders and 300 orders in 2 minutes, all delivered, 0 double assignments, 95% of offers seen within 1.6 s.
 
 ## API walkthrough
 
